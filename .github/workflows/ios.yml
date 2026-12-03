@@ -14,7 +14,9 @@ jobs:
   # Die Pruefkette laeuft auf Linux. macOS-Laeufer werden je Minute zehnfach
   # abgerechnet – ein Fehler soll nicht erst auf dem teuren Laeufer auffallen.
   pruefungen:
-    runs-on: ubuntu-latest
+    # Fest auf 24.04: ubuntu-latest ist inzwischen 26.04, dafuer hat Playwright
+    # 1.56 keine Browser (Dezember 2026, Lauf mit 1.4.1 daran gescheitert).
+    runs-on: ubuntu-24.04
     steps:
       - name: Repository auschecken
         uses: actions/checkout@v5

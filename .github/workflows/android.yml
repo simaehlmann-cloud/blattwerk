@@ -7,7 +7,9 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Fest auf 24.04: ubuntu-latest ist inzwischen 26.04, dafuer hat Playwright
+    # 1.56 keine Browser (Dezember 2026, Lauf mit 1.4.1 daran gescheitert).
+    runs-on: ubuntu-24.04
 
     env:
       APP_ID: de.blattwerk.app
