@@ -1,4 +1,4 @@
-# Blattwerk – Projektwissen, Stand 1.4.0
+# Blattwerk – Projektwissen, Stand 1.4.1
 
 PDF-Editor für Arbeitsblätter (Lehrkräfte), iOS und Android über Cordova,
 gebaut wie FairMix. Repo: `simaehlmann-cloud/Blattwerk` (anzulegen).
@@ -102,8 +102,24 @@ gebaut wie FairMix. Repo: `simaehlmann-cloud/Blattwerk` (anzulegen).
 - Code im Abschnitt „Vollversion“ vor `buildTools()`: `VOLL_FEATURES`
   (loesung, mathe, ocr, auswertung), `VOLL_TOOLS` (formula, coord → mathe;
   qr → loesung), `VOLL_SHAPES` (Kreis, Dreieck, Vierecke, Winkel)
-- `hasVoll()`: gekauft **oder** Browser ohne Store (dort alles frei).
+- `hasVoll()`: App → gekauft. Browser → frei nur auf http://localhost bzw. 127.0.0.1
+  (`DEV_HOST`, Entwicklung); auf jeder anderen Adresse (`WEB_LOCKED`, auch
+  `file:`) wie die App ohne Kauf, kein Kaufen/Wiederherstellen, `bw:voll`
+  wird dort ignoriert, Hinweis „gibt es in der Blattwerk-App“ (seit 1.4.1).
   `needVoll(feat)` zeigt sonst den Hinweis `vollDialog(feat)` und gibt false
+- Kopieren/Duplizieren (seit 1.4.1): `lockFeat(o)` sagt, ob ein Element zur
+  Vollversion gehört (Formel, Koordinatensystem, QR-Code, Formen aus
+  `VOLL_SHAPES`, alles auf help/sol). `freeToCopy()` filtert in `copySel`,
+  `pasteClip`, `dupSel`, `dupPage`: ohne Kauf entsteht kein weiteres
+  gesperrtes Element. Gemischte Auswahl: Freies kommt mit, Meldung „außen
+  vor“. Ausschneiden löscht nur, was kopiert wurde
+- Beispielblatt (seit 1.4.1): Koordinatensystem, QR-Code und Formel tragen
+  `demo: true` (übersteht `cleanState`, Speichern, Projektdatei; Kopien
+  verlieren es). `demoLocked(o)`: ohne Kauf ansehen, verschieben, löschen,
+  aber Leiste schreibgeschützt (`.demo-ro`), `applyProp` und Funktions-
+  eingaben gesperrt. `stripDemo()` lässt sie bei „Als Vorlage sichern“ und
+  „Lesefreundliche Kopie“ weg. Erhaltene Blätter (ohne `demo`) bleiben
+  bearbeitbar – nur vervielfältigen ist gesperrt
 - Sperrstellen: `setTool`, Formen-Auswahl, `setView`, `setLayer`,
   `setPref('view')`, Exportdialog (Hilfen/Lösungsblatt), `addHorizon`,
   Auswerten (Knopf und `evaluateFiles`), `ocrPages`. Nur Anlegen ist gesperrt,
@@ -115,7 +131,8 @@ gebaut wie FairMix. Repo: `simaehlmann-cloud/Blattwerk` (anzulegen).
   Ereignisse `approved`/`finished`/`productUpdated`/`receiptUpdated` setzen ihn,
   jede Transaktion wird mit `finish()` abgeschlossen (Google erstattet sonst nach
   drei Tagen). `restoreVoll()` wartet nach `restorePurchases()` 2 s auf Meldungen
-- Prüfkette: `?kauf=test` spielt den Store im Browser nach (Preis 3,99 €, Kauf
+- Prüfkette: `?kauf=test` spielt den Store im Browser nach (nur auf
+  localhost/127.0.0.1) (Preis 3,99 €, Kauf
   über Rückfrage, Konto in `bw:voll-test-konto`); Abschnitt 15 baut
   `CdvPurchase` nach und prüft Anmeldung und Abschluss der Transaktion
 
@@ -162,7 +179,7 @@ gebaut wie FairMix. Repo: `simaehlmann-cloud/Blattwerk` (anzulegen).
 ## Kennungen
 
 - Paket/Bundle: `de.blattwerk.app`
-- Version 1.4.0, Code 10400 (Major*10000 + Minor*100 + Patch)
+- Version 1.4.1, Code 10401 (Major*10000 + Minor*100 + Patch)
 - Secrets wie FairMix; Zertifikat und ASC-Schlüssel wiederverwendbar,
   Profil und Android-Keystore neu
 

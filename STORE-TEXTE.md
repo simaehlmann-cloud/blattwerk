@@ -82,16 +82,13 @@ EINFACH ZU BEDIENEN
 • Oben umschalten: Arbeitsblatt, mit Hilfen oder mit Lösung – du siehst genau, was die Schüler bekommen
 ```
 
-## Neu in dieser Version (1.4.0, max. 4000 Zeichen)
+## Neu in dieser Version (1.4.1, max. 4000 Zeichen)
 
 ```
-Mehr als Arbeitsblätter:
-• Neues Blatt mit Blattarten: Arbeitsblatt, Klassenarbeit, Liste, Brief / Info oder leer. Titel und Name, Klasse, Datum lassen sich einzeln abwählen.
-• Neue Tabelle für Listen: Spalten zum Abhaken, zum Ausfüllen oder mit fortlaufender Nummer. Klassenliste einfügen, abhaken direkt in Blattwerk oder später im PDF.
-• Die Tabelle für Mathe heißt jetzt Wertetabelle.
-• Eigene Vorlagen: ein Blatt als Vorlage sichern und unter „Neu“ wiederverwenden.
-• PDFs aus Mail oder der Dateien-App direkt in Blattwerk öffnen.
-• Zusätzliche Sicherungskopie deiner Blätter auf dem Gerät.
+Kleines Update:
+• Beispielblatt überarbeitet: Koordinatensystem und QR-Code zeigen, was die Vollversion kann. Der Hinweis oben auf dem Blatt erklärt, was dazugehört.
+• Kopieren und Duplizieren: Bei gemischter Auswahl kommt alles Freie mit, eine kurze Meldung nennt, was zur Vollversion gehört. Ausschneiden lässt solche Elemente liegen, statt sie zu löschen.
+• Kleinere Verbesserungen.
 ```
 
 ## Schlüsselwörter (App Store, max. 100 Zeichen)
@@ -129,6 +126,14 @@ Wörter aus Name und Untertitel zählen schon und stehen hier nicht noch einmal.
 
 ## Prüfnotizen für Apple (Notes for Review)
 
+    Version 1.4.1 is a maintenance update for the in-app purchase. Without
+    the purchase, copy, paste and duplicate no longer create items that
+    belong to the full version (formulas, coordinate systems, QR codes,
+    hints/answer layer). The sample sheet's coordinate system and QR code
+    can be viewed, moved and deleted, but not edited. These were unintended
+    ways around the purchase. The free feature set is unchanged, and nothing
+    changes for users who bought the full version.
+
     Blattwerk works offline. No account, no server, no data collection.
 
     The app is free. A one-time, non-consumable in-app purchase "Vollversion"
@@ -144,9 +149,13 @@ Wörter aus Name und Untertitel zählen schon und stehen hier nicht noch einmal.
     3. Tap "+ Lösung" at the top. Locked features carry a small lock icon;
        tapping one opens the purchase sheet with the price, "Vollversion
        kaufen" and "Käufe wiederherstellen" (restore purchases).
-    4. After the purchase, "Teilen" offers three versions: student, with
-       hints, answer key.
-    5. Restore purchases is also available at any time: home screen →
+    4. In the sample sheet, tap the coordinate system. Without the purchase
+       its settings are read-only and a note offers "Mehr zur Vollversion";
+       "Duplizieren" opens the purchase sheet.
+    5. After the purchase, "Teilen" offers three versions: student, with
+       hints, answer key. The coordinate system can now be edited and
+       duplicated.
+    6. Restore purchases is also available at any time: home screen →
        "Einstellungen" → "Vollversion" → "Käufe wiederherstellen".
 
     The camera is only used when the user inserts a photo into a worksheet
