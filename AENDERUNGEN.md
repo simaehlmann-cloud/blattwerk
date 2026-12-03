@@ -1,5 +1,23 @@
 # Änderungen
 
+## 1.4.1 – Vollversion abgesichert (Dezember 2026)
+
+- **Kopieren, Einfügen und Duplizieren** (Element und Seite) übernehmen ohne
+  Vollversion keine Formeln, Koordinatensysteme, QR-Codes, Formen der
+  Vollversion und nichts von den Ebenen Hilfe/Lösung. Bei gemischter Auswahl
+  kommt das Übrige mit, eine Meldung sagt, was außen vor bleibt.
+  Ausschneiden lässt Gesperrtes liegen, statt es zu löschen.
+- **Beispielblatt:** Koordinatensystem und QR-Code lassen sich ohne
+  Vollversion ansehen, verschieben und löschen, aber nicht ändern, kopieren
+  oder als Vorlage mitnehmen. Der Hinweistext oben sagt das jetzt, statt
+  zum gesperrten Export mit Lösungsblatt einzuladen.
+- **Browser:** Alles frei nur noch auf dem eigenen Rechner (localhost,
+  127.0.0.1). Auf jeder anderen Adresse – auch beim Öffnen der Datei per
+  Doppelklick – wie die App ohne Kauf; der Hinweis verweist auf die App.
+  `?kauf=test` wirkt nur noch auf localhost.
+- Erhaltene Blätter mit Formeln oder Koordinatensystemen bleiben wie bisher
+  sichtbar, verschiebbar und bearbeitbar.
+
 ## 1.4.0 – Mehr als Arbeitsblätter (November 2026)
 
 - **Neues Blatt mit Blattarten:** Arbeitsblatt, Klassenarbeit, Liste,

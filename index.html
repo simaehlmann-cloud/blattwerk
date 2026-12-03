@@ -458,7 +458,7 @@ textarea.tin{min-height:64px;resize:vertical;font-family:ui-monospace,SFMono-Reg
 'use strict';
 
 /* Muss zu sw.js (CACHE), config.xml (version) und package.json passen. validate.js prueft das. */
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.1';
 
 const pdfjs = window.pdfjsLib;
 const PL = window.PDFLib;
@@ -1385,15 +1385,24 @@ function busy(msg) {
    der Schülerfassung. Die Vollversion schaltet die Lehrer-Extras frei
    (VOLL_FEATURES). Gesperrt ist nur das Anlegen: Wer ein Blatt mit Formeln
    oder Lösungen bekommt, sieht, verschiebt und teilt es weiterhin.
-   Im Browser gibt es keinen Store, dort ist alles frei (Entwicklung).
-   ?kauf=test spielt dort den Store nach – nur für die Prüfkette.
+   Im Browser gibt es keinen Store. Frei ist dort alles nur auf dem eigenen
+   Rechner (localhost, 127.0.0.1 – Entwicklung). Auf jeder anderen Adresse
+   verhält sich der Browser wie die App ohne Kauf; kaufen lässt sich dort
+   nichts, auch ein vermerkter Kauf zählt nicht. Bewusst nicht frei: file:
+   (sonst genügt das ZIP des Repos und ein Doppelklick auf index.html).
+   ?kauf=test spielt auf dem eigenen Rechner den Store nach – nur für die
+   Prüfkette.
    Ohne Server gibt es keine Belegprüfung: Der Kauf wird auf dem Gerät
    vermerkt; geht der Speicher verloren, holt „Käufe wiederherstellen“ ihn
    zurück.
    ====================================================================== */
 const VOLL_ID = 'de.blattwerk.app.vollversion';
 const VOLL_KEY = 'bw:voll';
-const VOLL_TEST = !IS_APP && /[?&]kauf=test\b/.test(location.search);
+/* Nur http: – die App selbst läuft unter https://localhost (Android) bzw.
+   app://localhost (iOS) und darf nie als Entwicklung gelten. */
+const DEV_HOST = !IS_APP && location.protocol === 'http:' && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const WEB_LOCKED = !IS_APP && !DEV_HOST;
+const VOLL_TEST = DEV_HOST && /[?&]kauf=test\b/.test(location.search);
 const VOLL_FEATURES = {
   loesung: ['Hilfen und Lösungen', 'Aus einem Blatt die Schülerfassung, eine Fassung mit Hilfen und das Lösungsblatt erzeugen. Dazu QR-Codes zur Selbstkontrolle und der Erwartungshorizont.'],
   mathe: ['Mathe-Werkzeuge', 'Formeln, Koordinatensysteme mit Funktionsgraphen und geometrische Formen: Kreis, Dreieck, Trapez, Parallelogramm, Raute, Drachen und Winkel.'],
@@ -1404,8 +1413,8 @@ const VOLL_FEATURES = {
 const VOLL_TOOLS = { formula: 'mathe', coord: 'mathe', qr: 'loesung' };
 const VOLL_SHAPES = new Set(['circle', 'triangle', 'trapez', 'parallel', 'raute', 'drachen', 'angle']);
 const Voll = { owned: false, price: '', state: 'idle', busy: false, store: null, platform: null, C: null };
-try { Voll.owned = localStorage.getItem(VOLL_KEY) === '1'; } catch (e) {}
-const hasVoll = () => Voll.owned || (!IS_APP && !VOLL_TEST);
+try { if (!WEB_LOCKED) Voll.owned = localStorage.getItem(VOLL_KEY) === '1'; } catch (e) {}
+const hasVoll = () => IS_APP || VOLL_TEST ? Voll.owned : DEV_HOST;
 const isAndroid = () => IS_APP && window.cordova && window.cordova.platformId === 'android';
 const storeName = () => isAndroid() ? 'Google Play' : 'App Store';
 const storeAccount = () => isAndroid() ? 'demselben Google-Konto' : 'derselben Apple-ID';
@@ -1416,6 +1425,32 @@ function needVoll(feat) {
   vollDialog(feat);
   return false;
 }
+/* Zu welcher Funktion der Vollversion ein Element gehört (null: frei) */
+function lockFeat(o) {
+  if (!o) return null;
+  if (o.type === 'formula' || o.type === 'coord') return 'mathe';
+  if (o.type === 'qr') return 'loesung';
+  if (o.type === 'shape' && VOLL_SHAPES.has(o.kind)) return 'mathe';
+  if ((o.layer || 'base') !== 'base') return 'loesung';
+  return null;
+}
+/* Ohne Vollversion entsteht kein weiteres gesperrtes Element: weder durch
+   Kopieren/Einfügen noch durch Duplizieren (Element oder Seite). Vorhandenes
+   bleibt, wie es ist. Liefert die freien Elemente; .skipped hält die
+   gesperrten. Ist nichts Freies dabei, kommt der Hinweis zur Vollversion. */
+function freeToCopy(os, quiet) {
+  const ok = os.filter(o => hasVoll() || !lockFeat(o));
+  ok.skipped = os.filter(o => !ok.includes(o));
+  if (!quiet && ok.skipped.length && !ok.length) vollDialog(lockFeat(ok.skipped[0]));
+  return ok;
+}
+const skippedNote = ok => { const n = ok.skipped.length; return n ? (n === 1 ? ' Ein Element gehört zur Vollversion und bleibt außen vor.' : ` ${n} Elemente gehören zur Vollversion und bleiben außen vor.`) : ''; };
+const skippedAct = ok => ok.skipped.length ? [['Mehr erfahren', () => vollDialog(lockFeat(ok.skipped[0]))]] : null;
+/* Beispiel-Elemente (demo: true, nur aus dem Beispielblatt): ohne Vollversion
+   ansehen, verschieben, löschen – aber nicht ändern, kopieren oder als
+   Vorlage mitnehmen. „Ausprobieren ja, mitnehmen nein.“ */
+const demoLocked = o => !!o && o.demo === true && !hasVoll() && !!lockFeat(o);
+const stripDemo = objs => hasVoll() ? objs : objs.filter(o => !(o.demo === true && lockFeat(o)));
 function grantVoll(say) {
   const was = Voll.owned;
   Voll.owned = true;
@@ -1438,6 +1473,7 @@ function updVollUI() {
 }
 function initVoll() {
   if (VOLL_TEST) { Voll.price = '3,99 €'; Voll.state = 'ready'; return; }
+  if (WEB_LOCKED) { Voll.state = 'web'; return; }
   const C = window.CdvPurchase;
   if (!IS_APP) return;
   if (!C || !C.store) { Voll.state = 'none'; return; }
@@ -1466,7 +1502,7 @@ function initVoll() {
   }).catch(e => { console.warn(e); Voll.state = 'none'; updVollUI(); });
 }
 async function buyVoll() {
-  if (Voll.busy || Voll.owned) return;
+  if (Voll.busy || Voll.owned || WEB_LOCKED) return;
   if (VOLL_TEST) {
     if (await ask(`Testkauf: Vollversion für ${Voll.price} kaufen?`, 'Kaufen')) grantVoll(true);
     return;
@@ -1486,7 +1522,7 @@ async function buyVoll() {
   } finally { Voll.busy = false; updVollUI(); }
 }
 async function restoreVoll() {
-  if (Voll.busy) return;
+  if (Voll.busy || WEB_LOCKED) return;
   if (Voll.owned) { toast('Die Vollversion ist bereits freigeschaltet.'); return; }
   Voll.busy = true; updVollUI();
   let err = null;
@@ -1520,7 +1556,13 @@ function fillVollDialog(box) {
   const feat = box.closest('.dlg').dataset.feat, f = VOLL_FEATURES[feat];
   const price = Voll.price ? ` – ${esc(Voll.price)}` : '';
   const none = Voll.state === 'none', wait = Voll.state === 'loading';
-  box.innerHTML = Voll.owned
+  box.innerHTML = WEB_LOCKED
+    ? `<h2 class="dh">Blattwerk Vollversion</h2>
+    ${f ? `<p>Das gehört zur Vollversion: <b>${esc(f[0])}</b>.</p>` : ''}
+    <ul class="voll-list">${Object.entries(VOLL_FEATURES).map(([k, [t, x]]) => `<li${k === feat ? ' class="on"' : ''}><b>${esc(t)}</b><span>${esc(x)}</span></li>`).join('')}</ul>
+    <p class="note">Die Vollversion gibt es in der Blattwerk-App im App Store und bei Google Play – einmal kaufen, kein Abo. Im Browser lässt sie sich nicht kaufen.</p>
+    <div class="row end voll-acts"><button class="btn primary" data-voll="close">Verstanden</button></div>`
+    : Voll.owned
     ? `<h2 class="dh">Vollversion</h2><p class="voll-ok">${hi('check')}<span>Freigeschaltet. Danke, dass du Blattwerk unterstützt!</span></p>
        <div class="row end"><button class="btn primary" data-voll="close">Fertig</button></div>`
     : `<h2 class="dh">Blattwerk Vollversion</h2>
@@ -1534,11 +1576,11 @@ function fillVollDialog(box) {
 }
 /* Abschnitt für Einstellungen und Hilfe */
 function vollSectionHTML() {
-  if (!IS_APP && !VOLL_TEST) return '';
+  if (DEV_HOST && !VOLL_TEST) return '';
   return `<section class="home-card"><h2>Vollversion</h2>
     ${Voll.owned ? `<p class="voll-ok">${hi('check')}<span>Freigeschaltet. Danke, dass du Blattwerk unterstützt!</span></p>`
       : `<p>Hilfen und Lösungen, Mathe-Werkzeuge, Texterkennung und das Auswerten ausgefüllter Schüler-PDFs gehören zur Vollversion – ein einmaliger Kauf${Voll.price ? ' für ' + esc(Voll.price) : ''}, kein Abo.</p>
-      <div class="home-foot"><button class="btn primary" data-h="voll">Mehr zur Vollversion</button><button class="btn" data-h="voll-restore" ${Voll.busy ? 'disabled' : ''}>Käufe wiederherstellen</button></div>`}
+      <div class="home-foot"><button class="btn primary" data-h="voll">Mehr zur Vollversion</button>${WEB_LOCKED ? '' : `<button class="btn" data-h="voll-restore" ${Voll.busy ? 'disabled' : ''}>Käufe wiederherstellen</button>`}</div>`}
   </section>`;
 }
 
@@ -2880,7 +2922,7 @@ function delSel() {
   pages.forEach(p => { renderObjs(p); renderLines(p); }); renderPanel(); syncPanelOpen();
 }
 function cloneObj(o, pid, dx, dy) {
-  const c = JSON.parse(JSON.stringify(o)); c.id = nid('o'); c.page = pid; delete c.cover; delete c.fromLine;
+  const c = JSON.parse(JSON.stringify(o)); c.id = nid('o'); c.page = pid; delete c.cover; delete c.fromLine; delete c.demo;
   moveObj(c, dx, dy);
   if (c.type === 'field') c.name = nextName('field', 'Feld');
   if (c.type === 'check') c.name = nextName('check', 'Kästchen');
@@ -2888,24 +2930,30 @@ function cloneObj(o, pid, dx, dy) {
   return c;
 }
 function dupSel() {
-  const ids = selIds(); if (!ids.length) return; endEdit(); snap();
-  const made = ids.map(find).filter(Boolean).map(o => { const c = cloneObj(o, o.page, 12, 12); S.objs.push(c); return c; });
-  selectIds(made.map(c => c.id));
+  const ids = selIds(); if (!ids.length) return; endEdit();
+  const os = freeToCopy(ids.map(find).filter(Boolean)); if (!os.length) return;
+  snap();
+  const made = os.map(o => { const c = cloneObj(o, o.page, 12, 12); S.objs.push(c); return c; });
+  selectIds(made.map(c => c.id)); queueSave();
+  if (os.skipped.length) toast(skippedNote(os).trim(), skippedAct(os), 7000);
 }
+/* Liefert, was kopiert wurde (Ausschneiden löscht nur das) */
 function copySel() {
-  const os = selIds().map(find).filter(Boolean); if (!os.length) return;
+  const os = freeToCopy(selIds().map(find).filter(Boolean)); if (!os.length) return null;
   const imgs = {}; os.forEach(o => { if (o.type === 'image') for (const k of [o.img, o.orig]) if (k && S.imgs[k]) imgs[k] = S.imgs[k]; });
   S.clip = { objs: JSON.parse(JSON.stringify(os)), imgs, page: os[0].page, doc: S.docId };
-  toast(os.length === 1 ? 'Element kopiert.' : `${os.length} Elemente kopiert.`);
+  toast((os.length === 1 ? 'Element kopiert.' : `${os.length} Elemente kopiert.`) + skippedNote(os), skippedAct(os), os.skipped.length ? 7000 : 0);
   renderPanel();
+  return os;
 }
 function pasteClip() {
   if (!S.clip) return; endEdit();
+  const src = freeToCopy(S.clip.objs); if (!src.length) return;
   const pid = S.cur || S.pages[0].id, p = page(pid);
   const off = S.clip.page === pid && S.clip.doc === S.docId ? 12 : 0;
   snap();
   Object.assign(S.imgs, S.clip.imgs);
-  const made = S.clip.objs.map(o => { const c = cloneObj(o, pid, off, off); moveObj(c, clamp(c.x, -c.w + 10, p.w - 10) - c.x, clamp(c.y, -c.h + 10, p.h - 10) - c.y); S.objs.push(c); return c; });
+  const made = src.map(o => { const c = cloneObj(o, pid, off, off); moveObj(c, clamp(c.x, -c.w + 10, p.w - 10) - c.x, clamp(c.y, -c.h + 10, p.h - 10) - c.y); S.objs.push(c); return c; });
   /* Eingefügtes aus einer ausgeblendeten Ebene: Ansicht wechselt mit */
   if (!made.every(visible)) setView(made.some(c => layerOf(c) === 'sol') ? 'sol' : 'help');
   selectIds(made.map(c => c.id)); queueSave();
@@ -2965,9 +3013,10 @@ function dupPage() {
   endEdit(); snap();
   const i = curIndex(), src = S.pages[i], p = JSON.parse(JSON.stringify(src)); p.id = nid('p');
   S.pages.splice(i + 1, 0, p);
-  S.objs.filter(o => o.page === src.id).forEach(o => { const c = JSON.parse(JSON.stringify(o)); c.id = nid('o'); c.page = p.id; S.objs.push(c); });
-  S.cur = p.id; buildPages(); renderPanel(); showPage(p.id, 'start');
-  toast('Seite dupliziert.');
+  const os = freeToCopy(S.objs.filter(o => o.page === src.id), true);
+  os.forEach(o => { const c = JSON.parse(JSON.stringify(o)); c.id = nid('o'); c.page = p.id; delete c.demo; S.objs.push(c); });
+  S.cur = p.id; buildPages(); renderPanel(); showPage(p.id, 'start'); queueSave();
+  toast('Seite dupliziert.' + skippedNote(os), skippedAct(os), os.skipped.length ? 7000 : 0);
 }
 async function delPage() {
   if (S.pages.length < 2) { toast('Ein Blatt braucht mindestens eine Seite.'); return; }
@@ -3041,7 +3090,7 @@ document.addEventListener('keydown', e => {
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod && k === 'd') { e.preventDefault(); dupSel(); return; }
   if (mod && k === 'c') { if (selIds().length) { e.preventDefault(); copySel(); } return; }
-  if (mod && k === 'x') { if (selIds().length) { e.preventDefault(); copySel(); delSel(); } return; }
+  if (mod && k === 'x') { if (selIds().length) { e.preventDefault(); const c = copySel(); if (c && c.length) { if (c.skipped.length) selectIds(c.map(o => o.id)); delSel(); } } return; }
   if (mod && k === 'v') { if (S.clip) { e.preventDefault(); pasteClip(); } return; }
   if (mod && k === 'a') { e.preventDefault(); selectIds(S.objs.filter(o => o.page === S.cur && visible(o)).map(o => o.id)); return; }
   if (mod && k === 's') { e.preventDefault(); saveProject(); return; }
@@ -3170,7 +3219,8 @@ function renderPanel() {
       <div class="links"><a href="datenschutz.html" data-leave="1">Datenschutz</a><a href="impressum.html" data-leave="1">Impressum</a><a href="lizenzen.html" data-leave="1">Lizenzen</a></div></section>`;
   } else {
     h += `<section><h3>Ausgewählt</h3><h2>${isList(o) ? 'Tabelle' : o.type === 'table' ? 'Wertetabelle' : TYPE_NAME[o.type] || 'Element'}</h2>${o.fromLine ? '<p class="note">Der Originaltext ist abgedeckt. Löschst du diesen Text, erscheint das Original wieder.</p>' : ''}</section>`;
-    h += typePanel(o);
+    if (demoLocked(o)) h += `<div class="demo-ro">${typePanel(o)}</div><section><p class="note">Beispiel aus der Vollversion: Ansehen, verschieben und löschen geht. Ändern, kopieren und eigene ${o.type === 'qr' ? 'QR-Codes' : 'Koordinatensysteme und Formeln'} gibt es mit der Vollversion.</p><button class="btn" data-act="voll-demo">Mehr zur Vollversion</button></section>`;
+    else h += typePanel(o);
     /* Lösung eingetragen, aber auf dem Blatt nicht zu sehen? Hinweis statt Rätsel */
     if (!S.view.sol && (o.type === 'field' || o.type === 'check' || o.type === 'table' || (o.type === 'coord' && (o.funcs || []).some(f => f.sol))))
       h += `<section><p class="note">Lösungen erscheinen auf dem Blatt in der Ansicht „+ Lösung“ – und im Lösungsblatt.</p><button class="btn" data-act="view-sol">Ansicht „+ Lösung“ zeigen</button></section>`;
@@ -3185,6 +3235,7 @@ function renderPanel() {
   const st = panel.scrollTop, focusId = document.activeElement && panel.contains(document.activeElement) ? document.activeElement.id : null;
   const caret = focusId && document.activeElement.selectionStart;
   panel.innerHTML = h; panel.scrollTop = st;
+  panel.querySelectorAll('.demo-ro input, .demo-ro textarea, .demo-ro select, .demo-ro button').forEach(x => { x.disabled = true; });
   if (focusId) { const f = document.getElementById(focusId); if (f) { f.focus(); try { if (caret != null) f.setSelectionRange(caret, caret); } catch (e) {} } }
   updViewSwitch();
 }
@@ -3361,6 +3412,7 @@ function applyProp(prop, v) {
   if (prop === 'snap') { S.snap = v; return; }
   if (/^grade\d$/.test(prop)) { snapOnce('meta' + prop); S.meta.grades = (S.meta.grades || META_DEF().grades).slice(); S.meta.grades[+prop.slice(5)] = v; queueSave(); return; }
   const o = find(S.sel); if (!o || selIds().length !== 1) return;
+  if (demoLocked(o)) { vollDialog(lockFeat(o)); return; }
   const headWas = o.head, colsWas = o.cols;
   if (S.editing === o.id) S.editDirty = true; else snapOnce(o.id + prop);
   if (prop === 'kind' && o.type === 'shape') { o.kind = v; }
@@ -3397,7 +3449,7 @@ panel.addEventListener('input', e => {
     snapOnce(o.id + 'lhead' + t.dataset.lhead); o.cells[0][+t.dataset.lhead] = t.value; fixTable(o); renderObjs(o.page); queueSave(); return;
   }
   if (t.dataset.fn) {
-    const o = find(S.sel); if (!o || o.type !== 'coord') return;
+    const o = find(S.sel); if (!o || o.type !== 'coord' || demoLocked(o)) return;
     snapOnce(o.id + 'fn' + t.dataset.fn + t.dataset.fk);
     const f = o.funcs[+t.dataset.fn]; f[t.dataset.fk] = t.type === 'checkbox' ? t.checked : t.value;
     renderObjs(o.page); queueSave();
@@ -3435,11 +3487,11 @@ panel.addEventListener('click', async e => {
   if (b.dataset.choices != null) { const o = find(S.sel); if (o && o.type === 'field') { snap(); o.choices = b.dataset.choices.split('\n'); renderObjs(o.page); renderPanel(); queueSave(); } return; }
   if (b.dataset.eset) { S.eraseSol = JSON.parse(b.dataset.v); renderPanel(); return; }
   if (b.dataset.pref) { P[b.dataset.pref] = JSON.parse(b.dataset.v); savePrefs(); renderPanel(); return; }
-  if (b.dataset.fncol != null) { const o = find(S.sel); if (!o || o.type !== 'coord') return; snap(); o.funcs[+b.dataset.fncol].color = b.dataset.v; renderObjs(o.page); renderPanel(); queueSave(); return; }
+  if (b.dataset.fncol != null) { const o = find(S.sel); if (!o || o.type !== 'coord' || demoLocked(o)) return; snap(); o.funcs[+b.dataset.fncol].color = b.dataset.v; renderObjs(o.page); renderPanel(); queueSave(); return; }
   if (b.dataset.run) { applyRunStyle(b.dataset.run); return; }
   if (b.dataset.runc) { applyRunStyle('c', b.dataset.runc); return; }
   if (b.dataset.ins != null) {
-    const ta = $('#p-src'), o = find(S.sel); if (!ta || !o) return;
+    const ta = $('#p-src'), o = find(S.sel); if (!ta || !o || demoLocked(o)) return;
     const s0 = ta.selectionStart ?? ta.value.length, s1 = ta.selectionEnd ?? s0, ins = b.dataset.ins;
     const v = ta.value.slice(0, s0) + ins + ta.value.slice(s1);
     snapOnce(o.id + 'src'); o.src = v; ta.value = v;
@@ -3483,8 +3535,9 @@ panel.addEventListener('click', async e => {
     split: () => setSplitMode(!S.splitMode), detect: () => detectFieldsUI(false), formcheck: formCheckDialog, 'detect-all': () => detectFieldsUI(true),
     'radio-join': () => { const os = selIds().map(find).filter(x => x && x.type === 'check'); snap(); const used = new Set(S.objs.filter(x => x.type === 'check' && x.group).map(x => x.group)); let n = 1; while (used.has('Auswahl ' + n)) n++; os.forEach(x => { x.group = 'Auswahl ' + n; }); renderObjs(os[0].page); renderPanel(); queueSave(); toast(`${os.length} Kästchen bilden jetzt eine Einfachauswahl („Auswahl ${n}“).`); },
     'radio-split': () => { const os = selIds().map(find).filter(x => x && x.type === 'check'); snap(); os.forEach(x => { x.group = ''; }); renderObjs(os[0].page); renderPanel(); queueSave(); },
-    'fn-add': () => { snap(); o.funcs.push({ src: '', color: FUNC_COLORS[o.funcs.length % FUNC_COLORS.length], label: '', sol: false }); renderObjs(o.page); renderPanel(); const ins = panel.querySelectorAll('[data-fk="src"]'); if (ins.length) ins[ins.length - 1].focus(); },
-    'fn-del': () => { snap(); o.funcs.splice(+b.dataset.i, 1); renderObjs(o.page); renderPanel(); queueSave(); }
+    'voll-demo': () => vollDialog(lockFeat(o)),
+    'fn-add': () => { if (demoLocked(o)) return vollDialog(lockFeat(o)); snap(); o.funcs.push({ src: '', color: FUNC_COLORS[o.funcs.length % FUNC_COLORS.length], label: '', sol: false }); renderObjs(o.page); renderPanel(); const ins = panel.querySelectorAll('[data-fk="src"]'); if (ins.length) ins[ins.length - 1].focus(); },
+    'fn-del': () => { if (demoLocked(o)) return vollDialog(lockFeat(o)); snap(); o.funcs.splice(+b.dataset.i, 1); renderObjs(o.page); renderPanel(); queueSave(); }
   };
   if (actions[act]) actions[act]();
 });
@@ -3770,6 +3823,7 @@ function cleanState(raw) {
       case 'qr': Object.assign(c, { mode: o.mode === 'text' ? 'text' : 'auto', text: str(o.text, '', 2500) }); c.h = c.w = clamp(c.w, 30, 400); c.layer = 'base'; break;
     }
     if (o.cover) { const v = o.cover; c.cover = { x: num(v.x, 0), y: num(v.y, 0), w: num(v.w, 0), h: num(v.h, 0), color: isHex(v.color) ? v.color : '#ffffff' }; }
+    if (o.demo === true && lockFeat(c)) c.demo = true;
     return c;
   });
   const imgs = {};
@@ -4222,7 +4276,7 @@ async function homeMainHTML() {
     </div>
     ${recent.length ? `<section class="home-card"><h2>Zuletzt bearbeitet</h2><ul class="home-recent">${recent.map(m => `<li><div class="meta"><div class="nm">${esc(m.name)}</div><div class="sub">${fmtDate(m.updated)} · ${m.npages} ${m.npages === 1 ? 'Seite' : 'Seiten'}</div></div><button class="btn" data-h="recent" data-id="${esc(m.id)}">Öffnen</button></li>`).join('')}</ul></section>` : ''}
     <p class="home-priv">${hi('lock')}<span><b>Alles bleibt auf diesem Gerät.</b> Kein Konto, keine Cloud, keine Werbung. Auch ausgefüllte Schüler-PDFs werden nur hier ausgewertet – es werden keine Daten übertragen.</span></p>
-    <nav class="home-foot">${(IS_APP || VOLL_TEST) && !Voll.owned ? `<button class="btn" data-h="voll">${hi('star')}Vollversion</button>` : ''}<button class="btn" data-h="settings">${hi('gear')}Einstellungen</button><button class="btn" data-h="about">${hi('info')}Über Blattwerk und Hilfe</button></nav>
+    <nav class="home-foot">${(IS_APP || VOLL_TEST || WEB_LOCKED) && !Voll.owned ? `<button class="btn" data-h="voll">${hi('star')}Vollversion</button>` : ''}<button class="btn" data-h="settings">${hi('gear')}Einstellungen</button><button class="btn" data-h="about">${hi('info')}Über Blattwerk und Hilfe</button></nav>
   </div>`;
 }
 
@@ -6446,7 +6500,7 @@ function readableTransform(pages, objs) {
 async function readableCopy() {
   endEdit(); await flushSave();
   const oldId = S.docId, oldName = docName();
-  const pages = JSON.parse(JSON.stringify(S.pages)), objs = JSON.parse(JSON.stringify(S.objs));
+  const pages = JSON.parse(JSON.stringify(S.pages)), objs = JSON.parse(JSON.stringify(stripDemo(S.objs)));
   const idMap = {};
   pages.forEach(p => { const n = nid('p'); idMap[p.id] = n; p.id = n; });
   objs.forEach(o => { o.id = nid('o'); o.page = idMap[o.page]; });
@@ -6483,17 +6537,18 @@ function sampleObjs(pid) {
   const pre = textWidth('2   Bestimme die Steigung durch A(1 | 3) und B(4 | 9) mit ', key, 11), ww = textWidth('Rechenweg', key, 11);
   const tab = { id: nid('o'), page: pid, type: 'table', layer: 'base', x: 74, y: 404, w: 400, rows: 2, cols: 8, rh: 22, size: 11, head: 'col', fill: true, name: 'Wertetabelle', cells: [['x', '−3', '−2', '−1', '0', '1', '2', '3'], ['y', '', '', '', '', '', '', '']], sol: [['', '', '', '', '', '', '', ''], ['', '−7', '−5', '−3', '−1', '1', '3', '5']], cw: [1.2, 1, 1, 1, 1, 1, 1, 1] };
   fixTable(tab);
-  const co = Object.assign(JSON.parse(JSON.stringify(COORD_DEF)), { id: nid('o'), page: pid, type: 'coord', layer: 'base', x: 74, y: 500, xmin: -3, xmax: 4, ymin: -4, ymax: 5, unit: 6, funcs: [{ src: '2x - 1', color: '#c62828', label: 'f', sol: true }] });
+  const co = Object.assign(JSON.parse(JSON.stringify(COORD_DEF)), { id: nid('o'), page: pid, type: 'coord', layer: 'base', x: 74, y: 500, xmin: -3, xmax: 4, ymin: -4, ymax: 5, unit: 6, funcs: [{ src: '2x - 1', color: '#c62828', label: 'f', sol: true }], demo: true });
   fixCoord(co);
   const objs = [
-    T(56, 34, 'Beispielblatt: Alles lässt sich verschieben, ändern oder löschen. Probiere den Export mit Lösungsblatt.', { size: 8, color: '#6b6f78', italic: true, w: 483 }),
+    T(56, 34, hasVoll() ? 'Beispielblatt: Alles lässt sich verschieben, ändern oder löschen. Probiere den Export mit Lösungsblatt.'
+      : 'Beispielblatt: Probiere aus, was dir gefällt. Koordinatensystem, QR-Code und das Lösungsblatt gehören zur Vollversion.', { size: 8, color: '#6b6f78', italic: true, w: 483 }),
     T(56, 56, 'Lineare Funktionen: Steigung und Wertetabelle', { size: 17, bold: true, w: 483 }),
     T(56, 100, 'Name:', { w: 40 }), F(96, 98, 234, 20, 'Name'), T(350, 100, 'Datum:', { w: 44 }), F(396, 98, 143, 20, 'Datum'),
     T(56, 146, '1   Kreuze alle Geraden an, die durch den Punkt P(0 | 2) verlaufen.'), P(142, '1', 2, 'I', 'K4', 'Erkennt am y-Achsenabschnitt b = 2 die Geraden a, b und d.'),
     C(74, 172, 'y = 2x + 2', 'A1 a', true), C(186, 172, 'y = −x + 2', 'A1 b', true), C(298, 172, 'y = 3x − 2', 'A1 c', false), C(410, 172, 'y = 0,5x + 2', 'A1 d', true),
     T(56, 214, t2, { w: 410 }), P(210, '2', 3, 'II', 'K5', 'Setzt in die Steigungsformel ein: m = (9 − 3) : (4 − 1) = 2.'),
     { id: nid('o'), page: pid, type: 'highlight', layer: 'base', x: r1(56 + pre - 1), y: 214, w: r1(ww + 2), h: 13.2, color: '#ffe14d' },
-    { id: nid('o'), page: pid, type: 'formula', layer: 'help', x: 74, y: 236, w: 10, h: 10, src: 'm = \\frac{y_{2} - y_{1}}{x_{2} - x_{1}}', size: 13, color: '#0f8a7e' },
+    { id: nid('o'), page: pid, type: 'formula', layer: 'help', x: 74, y: 236, w: 10, h: 10, src: 'm = \\frac{y_{2} - y_{1}}{x_{2} - x_{1}}', size: 13, color: '#0f8a7e', demo: true },
     T(250, 246, 'Hilfe: Formel für die Steigung', { size: 9, italic: true, color: '#0f8a7e', layer: 'help', w: 200 }),
     F(74, 278, 465, 84, 'Aufgabe 2', { solution: '2 | m = 2' }),
     T(56, 380, '3   Ergänze die Wertetabelle für y = 2x − 1.'), P(376, '3', 3, 'I', 'K5', 'Berechnet alle y-Werte: −7, −5, −3, −1, 1, 3, 5.'),
@@ -6501,7 +6556,7 @@ function sampleObjs(pid) {
     T(56, 470, '4   Zeichne den Graphen von f(x) = 2x − 1 in das Koordinatensystem.'), P(466, '4', 2, 'II', 'K4', 'Zeichnet die Gerade mit Achsenabschnitt −1 und Steigung 2.'),
     co,
     T(330, 560, 'Selbstkontrolle', { size: 9, italic: true, color: '#4a4f5c', w: 120 }),
-    { id: nid('o'), page: pid, type: 'qr', layer: 'base', x: 330, y: 576, w: 80, h: 80, mode: 'auto', text: '' }
+    { id: nid('o'), page: pid, type: 'qr', layer: 'base', x: 330, y: 576, w: 80, h: 80, mode: 'auto', text: '', demo: true }
   ];
   objs.filter(o => o.type === 'formula').forEach(computeBox);
   return objs;
@@ -6626,9 +6681,10 @@ async function saveTemplateDialog() {
   const go = async ok => {
     const name = inp.value.trim().slice(0, 80) || docName(); d.remove(); if (!ok) return;
     try {
-      const id = nid('t');
-      await DB.putTpl(id, { id, name, created: Date.now(), npages: S.pages.length }, projectJSON());
-      toast(`Vorlage „${name}“ gesichert. Du findest sie unter „Neu“.`);
+      const id = nid('t'), pj = JSON.parse(projectJSON()), kept = stripDemo(pj.objs), cut = pj.objs.length - kept.length;
+      pj.objs = kept;
+      await DB.putTpl(id, { id, name, created: Date.now(), npages: S.pages.length }, JSON.stringify(pj));
+      toast(`Vorlage „${name}“ gesichert. Du findest sie unter „Neu“.` + (cut ? ' Koordinatensystem und QR-Code aus dem Beispiel gehören zur Vollversion und sind nicht dabei.' : ''), cut ? [['Mehr erfahren', () => vollDialog('mathe')]] : null, cut ? 8000 : 0);
     } catch (e) { console.error(e); toast('Die Vorlage ließ sich nicht sichern. Ist der Speicher voll?'); }
   };
   d._close = () => go(false);
@@ -6801,7 +6857,7 @@ window.__bw = { S, DB, usedImgs, ocrPages, ocrLines, ocrWords, ocrTargets, ocrPa
   createAt, createRect, applyRunStyle, startEdit, endEdit, find, examStats, openStored, newSheet, exportDialog, runExport, evalCSV, fixTable, fixCoord,
   P, savePrefs, showHome, hideHome, homeVisible, detectFields, eraseKeys, eraseItems, eraseRect, ensureGfx, prepareErase, splitPageAt, setSplitMode,
   formCheck, correctedPdfs, tableLayout, fieldType, renderObjs, renderLines, setTool, setView, toggleMoreTools, lineAt, buildTools, offerOcr, FB, DB_RAW, newDialog, saveTemplateDialog, templatesDialog, newFromTemplate, listToggleAt, listPasteDialog,
-  Voll, hasVoll, needVoll, vollDialog, buyVoll, restoreVoll, setLayer, addHorizon };
+  Voll, hasVoll, needVoll, vollDialog, buyVoll, restoreVoll, setLayer, addHorizon, dupSel, dupPage, applyProp, lockFeat };
 })();
 </script>
 </body>

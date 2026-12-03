@@ -1570,6 +1570,7 @@ async function main() {
   }
 
   await require('./test/neu-1.4.js')({ browser, base, check, section, OUT, pdfText, PDFDocument, fs, path, fixturePdf });
+  await require('./test/neu-1.4.1.js')({ browser, base, check, section, OUT, path });
   check('Keine Fehler während des ganzen Laufs', errs.length === 0, errs.slice(0, 3).join(' / '));
   await browser.close(); srv.close();
 }
